@@ -43,8 +43,10 @@ services:
     name: veynex-backend
     runtime: node
     plan: free
+    # NODE_ENV=production is also set during the build, so dev dependencies
+    # (TypeScript, ts-node) must be requested explicitly to compile the app.
     buildCommand: >-
-      yarn install --frozen-lockfile &&
+      yarn install --frozen-lockfile --production=false &&
       yarn workspace @dtc/backend build &&
       cd apps/backend/.medusa/server &&
       yarn install
