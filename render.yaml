@@ -1,16 +1,31 @@
 # Render Blueprint for the Veynex store (Medusa backend + admin dashboard).
 #
+# FREE TEST CONFIGURATION. Every resource below is on a free plan so the app can
+# be tried without cost. Known limits of this setup:
+#   - The free web service has 512 MB of RAM. Medusa uses about 375 MB at rest
+#     and the build peaks well above 512 MB, so the build or the running service
+#     may be killed for lack of memory. This is a test setup, not a production one.
+#   - Free web services spin down when idle and take time to wake up.
+#   - Free Key Value does not persist data, and free Postgres is limited in size
+#     and lifetime. Check Render's current free-tier limits.
+#   - Pre-deploy commands need a paid web service, so migrations run in the start
+#     command instead.
+#
+# To move to production plans, set these values and restore preDeployCommand:
+#   web service  plan: 1c-2g   (Medusa recommends at least 2 GB of RAM)
+#   database     plan: 0.5c-1g
+#   key value    plan: 256mb
+#   preDeployCommand: cd apps/backend/.medusa/server && npx medusa db:migrate
+#   startCommand:     cd apps/backend/.medusa/server && yarn start
+#
 # Resources: one web service (API + admin at /app), Postgres, and Key Value (Redis).
 # The service runs in "shared" worker mode, so one instance handles requests,
 # subscribers and scheduled jobs. Split it into server + worker services later if
 # traffic needs it (see MEDUSA_WORKER_MODE).
-#
-# Plans below are starting points. Medusa recommends at least 2 GB of RAM for the
-# web service. Change the plan values to fit your budget before applying.
 
 databases:
   - name: veynex-db
-    plan: 0.5c-1g
+    plan: free
     postgresMajorVersion: "16"
     databaseName: veynex
     user: veynex
@@ -19,7 +34,7 @@ databases:
 services:
   - type: keyvalue
     name: veynex-redis
-    plan: 256mb
+    plan: free
     # BullMQ (event bus, workflow engine) needs keys to never be evicted.
     maxmemoryPolicy: noeviction
     ipAllowList: [] # private network only
@@ -27,15 +42,18 @@ services:
   - type: web
     name: veynex-backend
     runtime: node
-    plan: 1c-2g
+    plan: free
     buildCommand: >-
       yarn install --frozen-lockfile &&
       yarn workspace @dtc/backend build &&
       cd apps/backend/.medusa/server &&
       yarn install
-    # Runs after a successful build and before the new version goes live.
-    preDeployCommand: cd apps/backend/.medusa/server && npx medusa db:migrate
-    startCommand: cd apps/backend/.medusa/server && yarn start
+    # Migrations run here because preDeployCommand is not available on free plans.
+    # exec replaces the shell and skips the yarn wrapper process to save memory.
+    startCommand: >-
+      cd apps/backend/.medusa/server &&
+      npx medusa db:migrate &&
+      exec ./node_modules/.bin/medusa start
     healthCheckPath: /health
     autoDeployTrigger: commit
     envVars:

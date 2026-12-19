@@ -53,11 +53,17 @@ the store. Find the publishable key under Settings > Publishable API Keys.
 
 ## Sizing
 
-`render.yaml` uses `1c-2g` for the web service (Medusa recommends at least 2 GB of
-RAM), `0.5c-1g` for Postgres and `256mb` for Key Value. Check current Render pricing
-and edit the `plan` values before applying. Free plans are not suitable: pre-deploy
-commands need a paid web service, and free Key Value does not persist data, which
-the queue-based modules rely on.
+`render.yaml` is currently set to free plans for testing. The free web service has
+512 MB of RAM. Medusa uses about 375 MB at rest, and the build peaks far above 512 MB
+(about 1.5 GB on a local machine), so the build or the running service may be killed
+for lack of memory. Free web services also spin down when idle, free Key Value does
+not persist data, and pre-deploy commands need a paid web service, so migrations run
+in the start command instead.
+
+For production, the comments at the top of `render.yaml` list the paid plans to use
+(`1c-2g` web, `0.5c-1g` Postgres, `256mb` Key Value) and the pre-deploy and start
+commands to restore. Medusa recommends at least 2 GB of RAM. Check current Render
+pricing before applying.
 
 ## Scaling later
 
