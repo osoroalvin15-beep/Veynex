@@ -22,14 +22,24 @@ start in production if they are missing or set to `supersecret`.
 
 ## Create your admin user
 
-Open the service's Shell tab in Render and run:
+There is no existing login: you choose your own. Free Render services have no Shell
+tab, so the start command creates the admin for you. In the Render dashboard open the
+service, go to Environment, and add two variables:
+
+- `ADMIN_EMAIL`: the email you will sign in with
+- `ADMIN_PASSWORD`: a strong password of your choice
+
+Saving them redeploys the service. Once it is live, sign in at
+`https://<your-service>.onrender.com/app` with those values. On later restarts the
+user already exists and nothing happens. To change the password, change it inside
+the admin (profile settings) rather than the variable.
+
+On a paid plan you can instead use the Shell tab:
 
 ```bash
 cd apps/backend/.medusa/server
 npx medusa user -e you@example.com -p 'choose-a-strong-password'
 ```
-
-Then sign in at `https://<your-service>.onrender.com/app`.
 
 ## Starter data
 

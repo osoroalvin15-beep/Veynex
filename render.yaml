@@ -52,9 +52,16 @@ services:
       yarn install
     # Migrations run here because preDeployCommand is not available on free plans.
     # exec replaces the shell and skips the yarn wrapper process to save memory.
+    # The free plan has no Shell, so the first admin user is created here when
+    # ADMIN_EMAIL and ADMIN_PASSWORD are set in the Render dashboard (Environment
+    # tab). They are deliberately not declared in this file so the password never
+    # lives in git. On later restarts the user already exists and this is a no-op.
     startCommand: >-
       cd apps/backend/.medusa/server &&
       npx medusa db:migrate &&
+      if [ -n "$ADMIN_EMAIL" ] && [ -n "$ADMIN_PASSWORD" ]; then
+      npx medusa user -e "$ADMIN_EMAIL" -p "$ADMIN_PASSWORD" ||
+      echo "admin user not created (it may already exist)"; fi &&
       exec ./node_modules/.bin/medusa start
     healthCheckPath: /health
     autoDeployTrigger: commit
