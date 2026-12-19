@@ -1,0 +1,67 @@
+# Render Blueprint for the Veynex store (Medusa backend + admin dashboard).
+#
+# Resources: one web service (API + admin at /app), Postgres, and Key Value (Redis).
+# The service runs in "shared" worker mode, so one instance handles requests,
+# subscribers and scheduled jobs. Split it into server + worker services later if
+# traffic needs it (see MEDUSA_WORKER_MODE).
+#
+# Plans below are starting points. Medusa recommends at least 2 GB of RAM for the
+# web service. Change the plan values to fit your budget before applying.
+
+databases:
+  - name: veynex-db
+    plan: 0.5c-1g
+    postgresMajorVersion: "16"
+    databaseName: veynex
+    user: veynex
+    ipAllowList: [] # private network only
+
+services:
+  - type: keyvalue
+    name: veynex-redis
+    plan: 256mb
+    # BullMQ (event bus, workflow engine) needs keys to never be evicted.
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # private network only
+
+  - type: web
+    name: veynex-backend
+    runtime: node
+    plan: 1c-2g
+    buildCommand: >-
+      yarn install --frozen-lockfile &&
+      yarn workspace @dtc/backend build &&
+      cd apps/backend/.medusa/server &&
+      yarn install
+    # Runs after a successful build and before the new version goes live.
+    preDeployCommand: cd apps/backend/.medusa/server && npx medusa db:migrate
+    startCommand: cd apps/backend/.medusa/server && yarn start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MEDUSA_WORKER_MODE
+        value: shared
+      - key: DISABLE_MEDUSA_ADMIN
+        value: "false"
+      - key: MEDUSA_DISABLE_TELEMETRY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: veynex-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: veynex-redis
+          property: connectionString
+      # Optional. STORE_CORS, ADMIN_CORS and AUTH_CORS default to this service's
+      # URL. Set STORE_CORS (and AUTH_CORS) in the dashboard once a storefront
+      # exists, and MEDUSA_BACKEND_URL once a custom domain is attached.
